@@ -1,0 +1,72 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fleet Reefer Dashboard</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <main class="app-shell">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">IoT Fleet Simulation</p>
+        <h1>Fleet Reefer Dashboard</h1>
+      </div>
+      <div class="toolbar">
+        <button id="pauseButton" type="button">Pause</button>
+        <button id="stepButton" type="button">Step</button>
+      </div>
+    </header>
+
+    <section class="metric-grid" aria-label="Fleet summary">
+      <article class="metric"><span>Total trailers</span><strong id="totalTrailers">0</strong></article>
+      <article class="metric"><span>Active alerts</span><strong id="activeAlerts">0</strong></article>
+      <article class="metric"><span>Avg temp</span><strong id="averageTemperature">0 C</strong></article>
+      <article class="metric"><span>Avg fuel</span><strong id="averageFuel">0%</strong></article>
+    </section>
+
+    <section class="dashboard-grid">
+      <div class="panel fleet-panel">
+        <div class="panel-heading">
+          <h2>Trailers</h2>
+          <span id="tickLabel">Tick 0</span>
+        </div>
+        <div id="trailerList" class="trailer-list"></div>
+      </div>
+
+      <div class="panel detail-panel">
+        <div class="panel-heading">
+          <h2 id="selectedTitle">Select a trailer</h2>
+          <span id="selectedStatus" class="status-pill">Idle</span>
+        </div>
+        <div class="telemetry-grid">
+          <div><span>Temperature</span><strong id="detailTemp">--</strong></div>
+          <div><span>Set point</span><strong id="detailSetPoint">--</strong></div>
+          <div><span>Fuel</span><strong id="detailFuel">--</strong></div>
+          <div><span>Battery</span><strong id="detailBattery">--</strong></div>
+          <div><span>Door</span><strong id="detailDoor">--</strong></div>
+          <div><span>Location</span><strong id="detailLocation">--</strong></div>
+        </div>
+        <div class="event-controls">
+          <button data-event="heat_spike" type="button">Heat spike</button>
+          <button data-event="low_fuel" type="button">Low fuel</button>
+          <button data-event="low_battery" type="button">Low battery</button>
+          <button data-event="open_door" type="button">Open door</button>
+        </div>
+      </div>
+
+      <div class="panel feed-panel">
+        <div class="panel-heading"><h2>Alert Feed</h2></div>
+        <div id="alertFeed" class="feed"></div>
+      </div>
+
+      <div class="panel feed-panel">
+        <div class="panel-heading"><h2>Command Feed</h2></div>
+        <div id="commandFeed" class="feed"></div>
+      </div>
+    </section>
+  </main>
+  <script src="/app.js"></script>
+</body>
+</html>
