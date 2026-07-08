@@ -1,4 +1,4 @@
-def create_command(alerts, telemetry=None):
+﻿def create_command(alerts, telemetry=None):
     """Translate detected alerts into actionable commands for a trailer."""
     telemetry = telemetry or {}
     if not alerts:
@@ -10,13 +10,11 @@ def create_command(alerts, telemetry=None):
         alert_type = alert.get("type")
 
         if alert_type == "Temperature Excursion":
-            # Lower the set point slightly to help cool the reefer back into range.
-            current_set_point = telemetry.get("set_point", 0)
-            new_set_point = current_set_point - 2 if current_set_point > 0 else 0
             commands.append({
-                "type": "ADJUST_SET_POINT",
+                "type": "BOOST_COOLING",
                 "trailer_id": trailer_id,
-                "new_set_point": new_set_point,
+                "cooling_efficiency": 0.30,
+                "temperature_drop": 2.0,
                 "reason": "Temperature excursion",
                 "status": "PENDING",
             })
@@ -43,4 +41,3 @@ def create_command(alerts, telemetry=None):
             })
 
     return commands
-

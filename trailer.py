@@ -1,4 +1,4 @@
-import random
+﻿import random
 
 
 class Trailer:
@@ -6,7 +6,7 @@ class Trailer:
 
     def __init__(self, trailer_id, temperature, set_point, fuel, battery,
                  door_open, latitude, longitude, status, outside_temperature=35.0,
-                 cooling_efficiency=0.05):
+                 cooling_efficiency=0.18):
         self.trailer_id = trailer_id
         self.temperature = temperature
         self.set_point = set_point
@@ -35,26 +35,20 @@ class Trailer:
 
     def update(self):
         """Advance the trailer by one simulation step."""
-        # Heat enters from outside and pushes the internal temperature upward.
         warming = (self.outside_temperature - self.temperature) * 0.01
-
-        # The reefer cooling system pulls the temperature back toward the set point.
-        cooling = (self.temperature - self.set_point) * self.cooling_efficiency
+        cooling = max(0, self.temperature - self.set_point) * self.cooling_efficiency
 
         self.temperature += warming - cooling
 
-        # Gradually consume fuel and battery during the simulation.
         self.fuel = max(0, self.fuel - 0.05)
         self.battery = max(0, self.battery - 0.02)
 
-        # Occasionally toggle the door state to model unexpected events.
         if random.random() < 0.01:
             self.door_open = not self.door_open
 
         self.latitude += random.uniform(-0.0001, 0.0001)
         self.longitude += random.uniform(-0.0001, 0.0001)
 
-        # Update the high-level status based on the lowest resource level.
         if self.fuel <= 10:
             self.status = "low_fuel"
         elif self.battery <= 10:
@@ -66,7 +60,15 @@ class Trailer:
         """Apply a generated command to the trailer and return an acknowledgement."""
         command_type = command.get("command") or command.get("type")
 
-        if command_type == "ADJUST_SET_POINT":
+        if command_type == "BOOST_COOLING":
+            self.cooling_efficiency = max(self.cooling_efficiency, command.get("cooling_efficiency", 0.30))
+            self.temperature = max(self.set_point, self.temperature - command.get("temperature_drop", 2.0))
+            return {
+                "trailer_id": self.trailer_id,
+                "command": "BOOST_COOLING",
+                "status": "ACKNOWLEDGED"
+            }
+        elif command_type == "ADJUST_SET_POINT":
             self.set_point = command["new_set_point"]
             return {
                 "trailer_id": self.trailer_id,
