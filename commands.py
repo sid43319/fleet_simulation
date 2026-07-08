@@ -13,8 +13,8 @@
             commands.append({
                 "type": "BOOST_COOLING",
                 "trailer_id": trailer_id,
-                "cooling_efficiency": 0.30,
-                "temperature_drop": 2.0,
+                "cooling_efficiency": 0.45,
+                "temperature_drop": 3.5,
                 "reason": "Temperature excursion",
                 "status": "PENDING",
             })

@@ -6,7 +6,7 @@ class Trailer:
 
     def __init__(self, trailer_id, temperature, set_point, fuel, battery,
                  door_open, latitude, longitude, status, outside_temperature=35.0,
-                 cooling_efficiency=0.18):
+                 cooling_efficiency=0.22, door_toggle_probability=0.01):
         self.trailer_id = trailer_id
         self.temperature = temperature
         self.set_point = set_point
@@ -18,6 +18,7 @@ class Trailer:
         self.status = status
         self.outside_temperature = outside_temperature
         self.cooling_efficiency = cooling_efficiency
+        self.door_toggle_probability = door_toggle_probability
 
     def to_telemetry(self):
         """Return a JSON-friendly snapshot of the trailer state."""
@@ -35,34 +36,30 @@ class Trailer:
 
     def update(self):
         """Advance the trailer by one simulation step."""
-        warming = (self.outside_temperature - self.temperature) * 0.01
+        heat_gain_rate = 0.035 if self.door_open else 0.002
+        warming = (self.outside_temperature - self.temperature) * heat_gain_rate
         cooling = max(0, self.temperature - self.set_point) * self.cooling_efficiency
 
-        self.temperature += warming - cooling
+        self.temperature = max(self.set_point, self.temperature + warming - cooling)
 
         self.fuel = max(0, self.fuel - 0.05)
         self.battery = max(0, self.battery - 0.02)
 
-        if random.random() < 0.01:
+        if random.random() < self.door_toggle_probability:
             self.door_open = not self.door_open
 
         self.latitude += random.uniform(-0.0001, 0.0001)
         self.longitude += random.uniform(-0.0001, 0.0001)
-
-        if self.fuel <= 10:
-            self.status = "low_fuel"
-        elif self.battery <= 10:
-            self.status = "low_battery"
-        else:
-            self.status = "in_transit"
+        self._refresh_status()
 
     def apply_command(self, command):
         """Apply a generated command to the trailer and return an acknowledgement."""
         command_type = command.get("command") or command.get("type")
 
         if command_type == "BOOST_COOLING":
-            self.cooling_efficiency = max(self.cooling_efficiency, command.get("cooling_efficiency", 0.30))
-            self.temperature = max(self.set_point, self.temperature - command.get("temperature_drop", 2.0))
+            self.cooling_efficiency = max(self.cooling_efficiency, command.get("cooling_efficiency", 0.45))
+            self.temperature = max(self.set_point, self.temperature - command.get("temperature_drop", 3.5))
+            self._refresh_status()
             return {
                 "trailer_id": self.trailer_id,
                 "command": "BOOST_COOLING",
@@ -70,6 +67,7 @@ class Trailer:
             }
         elif command_type == "ADJUST_SET_POINT":
             self.set_point = command["new_set_point"]
+            self._refresh_status()
             return {
                 "trailer_id": self.trailer_id,
                 "command": "ADJUST_SET_POINT",
@@ -77,6 +75,7 @@ class Trailer:
             }
         elif command_type == "REFUEL":
             self.fuel = 100.0
+            self._refresh_status()
             return {
                 "trailer_id": self.trailer_id,
                 "command": "REFUEL",
@@ -84,6 +83,7 @@ class Trailer:
             }
         elif command_type == "RECHARGE_BATTERY":
             self.battery = 100.0
+            self._refresh_status()
             return {
                 "trailer_id": self.trailer_id,
                 "command": "RECHARGE_BATTERY",
@@ -91,6 +91,7 @@ class Trailer:
             }
         elif command_type == "CLOSE_DOOR":
             self.door_open = False
+            self._refresh_status()
             return {
                 "trailer_id": self.trailer_id,
                 "command": "CLOSE_DOOR",
@@ -102,3 +103,15 @@ class Trailer:
             "command": command_type,
             "status": "UNKNOWN"
         }
+
+    def _refresh_status(self):
+        if self.fuel <= 10:
+            self.status = "low_fuel"
+        elif self.battery <= 10:
+            self.status = "low_battery"
+        elif self.door_open:
+            self.status = "door_open"
+        elif self.temperature > self.set_point + 3:
+            self.status = "temperature_alert"
+        else:
+            self.status = "in_transit"
