@@ -17,13 +17,13 @@ class Fleet:
         """Create a small demo fleet with varied starting conditions."""
         return cls([
             Trailer("TRAILER-001", 2.0, 2.0, 82.0, 88.0, False, 40.7128, -74.0060, "in_transit"),
-            Trailer("TRAILER-002", 5.8, 2.0, 44.0, 73.0, False, 40.7350, -73.9900, "in_transit"),
-            Trailer("TRAILER-003", 1.2, 2.0, 18.0, 65.0, False, 40.6900, -74.0300, "low_fuel"),
-            Trailer("TRAILER-004", 3.5, 2.0, 67.0, 16.0, True, 40.7580, -73.9855, "door_open"),
+            Trailer("TRAILER-002", 3.1, 2.0, 44.0, 73.0, False, 40.7350, -73.9900, "in_transit"),
+            Trailer("TRAILER-003", 1.8, 2.0, 62.0, 65.0, False, 40.6900, -74.0300, "in_transit"),
+            Trailer("TRAILER-004", 3.5, 2.0, 67.0, 64.0, False, 40.7580, -73.9855, "in_transit"),
         ])
 
     def step(self):
-        """Advance every trailer one step and apply generated commands."""
+        """Advance every trailer one step and apply generated commands internally."""
         self.tick_count += 1
         alerts = []
         commands = []
@@ -35,7 +35,8 @@ class Fleet:
             trailer_commands = create_command(trailer_alerts, telemetry)
 
             for command in trailer_commands:
-                trailer.apply_command(command)
+                result = trailer.apply_command(command)
+                command["status"] = result["status"]
 
             alerts.extend(trailer_alerts)
             commands.extend(trailer_commands)
@@ -77,6 +78,7 @@ class Fleet:
         else:
             return False
 
+        trailer._refresh_status()
         return True
 
     def find_trailer(self, trailer_id):
@@ -87,15 +89,10 @@ class Fleet:
 
     def _summary(self, trailers, active_alerts):
         high_alerts = sum(1 for alert in active_alerts if alert["severity"] == "High")
-        average_temperature = sum(item["temperature"] for item in trailers) / len(trailers)
-        average_fuel = sum(item["fuel"] for item in trailers) / len(trailers)
-        average_battery = sum(item["battery"] for item in trailers) / len(trailers)
 
         return {
             "total_trailers": len(trailers),
             "active_alerts": len(active_alerts),
             "high_alerts": high_alerts,
-            "average_temperature": round(average_temperature, 2),
-            "average_fuel": round(average_fuel, 2),
-            "average_battery": round(average_battery, 2),
         }
+

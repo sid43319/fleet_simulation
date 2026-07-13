@@ -2,11 +2,13 @@
 let paused = false;
 let state = null;
 
+const TEMP_ALERT_MARGIN = 4.0;
+
 const elements = {
   totalTrailers: document.querySelector("#totalTrailers"),
   activeAlerts: document.querySelector("#activeAlerts"),
-  averageTemperature: document.querySelector("#averageTemperature"),
-  averageFuel: document.querySelector("#averageFuel"),
+  highAlerts: document.querySelector("#highAlerts"),
+  tickMetric: document.querySelector("#tickMetric"),
   tickLabel: document.querySelector("#tickLabel"),
   trailerList: document.querySelector("#trailerList"),
   selectedTitle: document.querySelector("#selectedTitle"),
@@ -18,7 +20,6 @@ const elements = {
   detailDoor: document.querySelector("#detailDoor"),
   detailLocation: document.querySelector("#detailLocation"),
   alertFeed: document.querySelector("#alertFeed"),
-  commandFeed: document.querySelector("#commandFeed"),
   pauseButton: document.querySelector("#pauseButton"),
   stepButton: document.querySelector("#stepButton"),
 };
@@ -36,18 +37,26 @@ function render() {
   const summary = state.summary;
   elements.totalTrailers.textContent = summary.total_trailers;
   elements.activeAlerts.textContent = summary.active_alerts;
-  elements.averageTemperature.textContent = `${summary.average_temperature} C`;
-  elements.averageFuel.textContent = `${summary.average_fuel}%`;
+  elements.highAlerts.textContent = summary.high_alerts;
+  elements.tickMetric.textContent = state.tick;
   elements.tickLabel.textContent = `Tick ${state.tick}`;
 
   elements.trailerList.innerHTML = "";
   state.trailers.forEach((trailer) => {
     const card = document.createElement("button");
-    card.className = `trailer-card ${trailer.trailer_id === selectedTrailerId ? "selected" : ""}`;
+    card.className = `trailer-card ${trailer.trailer_id === selectedTrailerId ? "selected" : ""} ${statusClass(trailer)}`;
     card.type = "button";
     card.innerHTML = `
-      <div><strong>${trailer.trailer_id}</strong><span>${trailer.temperature} C / ${trailer.fuel}% fuel</span></div>
-      <span class="${statusClass(trailer)}">${statusLabel(trailer)}</span>
+      <div class="trailer-card-main">
+        <strong>${trailer.trailer_id}</strong>
+        <span>${trailer.temperature} C / ${trailer.set_point} C target</span>
+      </div>
+      <span class="status-pill ${statusClass(trailer)}">${statusLabel(trailer)}</span>
+      <div class="trailer-card-meta">
+        <span>Fuel ${trailer.fuel}%</span>
+        <span>Battery ${trailer.battery}%</span>
+        <span>${trailer.door_open ? "Door open" : "Door closed"}</span>
+      </div>
     `;
     card.addEventListener("click", () => {
       selectedTrailerId = trailer.trailer_id;
@@ -57,8 +66,7 @@ function render() {
   });
 
   renderSelectedTrailer();
-  renderFeed(elements.alertFeed, state.recent_alerts, formatAlert, "No recent alerts");
-  renderFeed(elements.commandFeed, state.recent_commands, formatCommand, "No recent commands");
+  renderFeed(elements.alertFeed, state.active_alerts, formatAlert, "No active alerts");
 }
 
 function renderSelectedTrailer() {
@@ -92,7 +100,7 @@ function renderFeed(container, items, formatter, emptyText) {
 }
 
 function statusLabel(trailer) {
-  if (trailer.temperature > trailer.set_point + 3) return "Temp alert";
+  if (trailer.temperature > trailer.set_point + TEMP_ALERT_MARGIN) return "Temp alert";
   if (trailer.fuel < 20) return "Low fuel";
   if (trailer.battery < 20) return "Low battery";
   if (trailer.door_open) return "Door open";
@@ -100,17 +108,13 @@ function statusLabel(trailer) {
 }
 
 function statusClass(trailer) {
-  if (trailer.temperature > trailer.set_point + 3) return "danger";
+  if (trailer.temperature > trailer.set_point + TEMP_ALERT_MARGIN) return "danger";
   if (trailer.fuel < 20 || trailer.battery < 20 || trailer.door_open) return "warning";
-  return "";
+  return "ok";
 }
 
 function formatAlert(alert) {
-  return `<strong>${alert.type}</strong><span>${alert.trailer_id} - ${alert.severity} - ${alert.message}</span>`;
-}
-
-function formatCommand(command) {
-  return `<strong>${command.type}</strong><span>${command.trailer_id} - ${command.reason} - ${command.status}</span>`;
+  return `<strong>${alert.trailer_id} - ${alert.type}</strong><span>${alert.severity} severity - ${alert.message}</span>`;
 }
 
 elements.pauseButton.addEventListener("click", () => {

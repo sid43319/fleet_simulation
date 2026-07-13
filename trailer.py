@@ -1,12 +1,16 @@
 ﻿import random
 
 
+TEMP_ALERT_MARGIN = 4.0
+
+
 class Trailer:
     """Represent a single reefer trailer in the fleet simulation."""
 
     def __init__(self, trailer_id, temperature, set_point, fuel, battery,
                  door_open, latitude, longitude, status, outside_temperature=35.0,
-                 cooling_efficiency=0.22, door_toggle_probability=0.01):
+                 cooling_efficiency=0.22, door_toggle_probability=0.004,
+                 event_probability=0.006):
         self.trailer_id = trailer_id
         self.temperature = temperature
         self.set_point = set_point
@@ -19,6 +23,7 @@ class Trailer:
         self.outside_temperature = outside_temperature
         self.cooling_efficiency = cooling_efficiency
         self.door_toggle_probability = door_toggle_probability
+        self.event_probability = event_probability
 
     def to_telemetry(self):
         """Return a JSON-friendly snapshot of the trailer state."""
@@ -36,14 +41,20 @@ class Trailer:
 
     def update(self):
         """Advance the trailer by one simulation step."""
-        heat_gain_rate = 0.035 if self.door_open else 0.002
+        self._maybe_create_random_event()
+
+        heat_gain_rate = 0.04 if self.door_open else 0.0015
         warming = (self.outside_temperature - self.temperature) * heat_gain_rate
         cooling = max(0, self.temperature - self.set_point) * self.cooling_efficiency
+        sensor_noise = random.uniform(-0.08, 0.08)
 
-        self.temperature = max(self.set_point, self.temperature + warming - cooling)
+        self.temperature = max(
+            self.set_point - 0.4,
+            self.temperature + warming - cooling + sensor_noise
+        )
 
-        self.fuel = max(0, self.fuel - 0.05)
-        self.battery = max(0, self.battery - 0.02)
+        self.fuel = max(0, self.fuel - random.uniform(0.03, 0.07))
+        self.battery = max(0, self.battery - random.uniform(0.01, 0.04))
 
         if random.random() < self.door_toggle_probability:
             self.door_open = not self.door_open
@@ -57,51 +68,52 @@ class Trailer:
         command_type = command.get("command") or command.get("type")
 
         if command_type == "BOOST_COOLING":
-            self.cooling_efficiency = max(self.cooling_efficiency, command.get("cooling_efficiency", 0.45))
-            self.temperature = max(self.set_point, self.temperature - command.get("temperature_drop", 3.5))
+            self.cooling_efficiency = max(self.cooling_efficiency, command.get("cooling_efficiency", 0.50))
+            self.temperature = max(self.set_point, self.temperature - command.get("temperature_drop", 4.0))
             self._refresh_status()
-            return {
-                "trailer_id": self.trailer_id,
-                "command": "BOOST_COOLING",
-                "status": "ACKNOWLEDGED"
-            }
+            return self._acknowledge(command_type)
         elif command_type == "ADJUST_SET_POINT":
             self.set_point = command["new_set_point"]
             self._refresh_status()
-            return {
-                "trailer_id": self.trailer_id,
-                "command": "ADJUST_SET_POINT",
-                "status": "ACKNOWLEDGED"
-            }
+            return self._acknowledge(command_type)
         elif command_type == "REFUEL":
             self.fuel = 100.0
             self._refresh_status()
-            return {
-                "trailer_id": self.trailer_id,
-                "command": "REFUEL",
-                "status": "ACKNOWLEDGED"
-            }
+            return self._acknowledge(command_type)
         elif command_type == "RECHARGE_BATTERY":
             self.battery = 100.0
             self._refresh_status()
-            return {
-                "trailer_id": self.trailer_id,
-                "command": "RECHARGE_BATTERY",
-                "status": "ACKNOWLEDGED"
-            }
+            return self._acknowledge(command_type)
         elif command_type == "CLOSE_DOOR":
             self.door_open = False
             self._refresh_status()
-            return {
-                "trailer_id": self.trailer_id,
-                "command": "CLOSE_DOOR",
-                "status": "ACKNOWLEDGED"
-            }
+            return self._acknowledge(command_type)
 
         return {
             "trailer_id": self.trailer_id,
             "command": command_type,
             "status": "UNKNOWN"
+        }
+
+    def _maybe_create_random_event(self):
+        if random.random() >= self.event_probability:
+            return
+
+        event_type = random.choice(["heat_spike", "door_open", "fuel_drop", "battery_drop"])
+        if event_type == "heat_spike":
+            self.temperature += random.uniform(4.5, 6.0)
+        elif event_type == "door_open":
+            self.door_open = True
+        elif event_type == "fuel_drop":
+            self.fuel = min(self.fuel, random.uniform(10.0, 18.0))
+        elif event_type == "battery_drop":
+            self.battery = min(self.battery, random.uniform(10.0, 18.0))
+
+    def _acknowledge(self, command_type):
+        return {
+            "trailer_id": self.trailer_id,
+            "command": command_type,
+            "status": "ACKNOWLEDGED"
         }
 
     def _refresh_status(self):
@@ -111,7 +123,7 @@ class Trailer:
             self.status = "low_battery"
         elif self.door_open:
             self.status = "door_open"
-        elif self.temperature > self.set_point + 3:
+        elif self.temperature > self.set_point + TEMP_ALERT_MARGIN:
             self.status = "temperature_alert"
         else:
             self.status = "in_transit"

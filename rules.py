@@ -1,4 +1,7 @@
-﻿def evaluate_rules(telemetry_data):
+﻿TEMP_ALERT_MARGIN = 4.0
+
+
+def evaluate_rules(telemetry_data):
     """Inspect trailer telemetry and create alerts when a condition needs attention."""
     alerts = []
     trailer_id = telemetry_data["trailer_id"]
@@ -9,7 +12,7 @@
     door_open = telemetry_data["door_open"]
 
     # Trigger an alert when the actual temperature drifts too far above the set point.
-    if temperature > set_point + 3:
+    if temperature > set_point + TEMP_ALERT_MARGIN:
         alerts.append({
             "trailer_id": trailer_id,
             "type": "Temperature Excursion",

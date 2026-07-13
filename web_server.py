@@ -40,7 +40,7 @@ class FleetDashboardHandler(BaseHTTPRequestHandler):
         data = json.loads(body or "{}")
         ok = fleet.force_event(data.get("trailer_id"), data.get("event_type"))
         if ok:
-            self._send_json(fleet.step())
+            self._send_json(fleet.snapshot())
         else:
             self.send_error(400, "Unknown trailer or event")
 
@@ -77,3 +77,4 @@ if __name__ == "__main__":
         main()
     except KeyboardInterrupt:
         print("\nDashboard stopped.")
+
